@@ -21,6 +21,12 @@ const env = {
 	SOMA_HUB_URL: 'https://example.test',
 	SOMA_HUB_TOKEN: 'test-only'
 };
+const laneConfig = (column = 'queue') =>
+	getSomaConfig({
+		...env,
+		SOMA_TASKS_CONFIG: JSON.stringify({ ...binding, columns: { ...binding.columns, lane: column } })
+	})!;
+
 const row = {
 	id: 't1',
 	original_created: '2020-01-01T09:00:00.000Z',
@@ -170,9 +176,9 @@ test('Notion and Soma rows produce identical chart inputs and completion metrics
 	const { calculateCompletions } = await import('$lib/data/metrics.js');
 	const { applyBaseFilters } = await import('$lib/data/filters.js');
 	const rows = [
-		row,
-		{ ...row, id: 't2', state: 'To Do' },
-		{ ...row, id: 't3', finished: '2020-02-04', ai: 0 }
+		{ ...row, queue: 'Me' },
+		{ ...row, id: 't2', state: 'To Do', queue: 'AI' },
+		{ ...row, id: 't3', finished: '2020-02-04', ai: 0, queue: null }
 	];
 	const notion = parseTasks(
 		rows.map((r) => ({
@@ -189,6 +195,7 @@ test('Notion and Soma rows produce identical chart inputs and completion metrics
 				Status: { status: { name: r.state } },
 				Tags: { multi_select: [{ name: 'Alpha', color: 'blue' }] },
 				Priority: { select: { name: 'High' } },
+				Lane: { select: r.queue ? { name: r.queue } : null },
 				'Project Title': {
 					rollup: { array: [{ type: 'title', title: [{ plain_text: 'Alpha' }] }] }
 				},
@@ -199,7 +206,7 @@ test('Notion and Soma rows produce identical chart inputs and completion metrics
 	const fetcher = vi
 		.fn()
 		.mockResolvedValueOnce(reply([[{ id: 'p1', label: 'Alpha', deleted_at: null }]], [rows]));
-	const life = await fetchSomaChunk(getSomaConfig(env)!, null, fetcher);
+	const life = await fetchSomaChunk(laneConfig(), null, fetcher);
 	expect(life.tasks).toEqual(notion.tasks);
 	expect(applyBaseFilters(life.tasks).map((t) => t.id)).toEqual(['t2', 't3']);
 	expect(
@@ -418,12 +425,18 @@ test('a cache replaced outside the cursor, a changed binding or full: true re-re
 	expect(bucket.cache().tasks).toHaveLength(4);
 
 	hub.calls.length = 0;
-	const recolored = { ...env, SOMA_TASKS_CONFIG: JSON.stringify({ ...binding, tagColors: {} }) };
-	await refreshSoma(getSomaConfig(recolored)!, asBucket(bucket), hub.fetcher);
+	hub.tables.work[0].queue = 'AI';
+	await refreshSoma(laneConfig(), asBucket(bucket), hub.fetcher);
 	expect(fullPull()).toEqual(['', '']);
+	expect(bucket.cache().tasks.map((task: { lane: unknown }) => task.lane)).toEqual([
+		'AI',
+		null,
+		null,
+		null
+	]);
 
 	hub.calls.length = 0;
-	await refreshSoma(getSomaConfig(recolored)!, asBucket(bucket), hub.fetcher, { full: true });
+	await refreshSoma(laneConfig(), asBucket(bucket), hub.fetcher, { full: true });
 	expect(fullPull()).toEqual(['', '']);
 });
 
@@ -515,4 +528,22 @@ test('an incremental refresh without the catalog grant still writes the cache, w
 	expect(bucket.cache().tasks).toHaveLength(1);
 	expect(bucket.cache().tagColors).toEqual({ '(Untagged)': 'default' });
 	warn.mockRestore();
+});
+
+test('projects and validates an optional Lane column in a paginated Soma read', async () => {
+	const fetcher = vi.fn().mockResolvedValueOnce(
+		reply(
+			[[]],
+			[
+				[
+					{ ...row, queue: 'Me' },
+					{ ...row, id: 't2', queue: null }
+				]
+			]
+		)
+	);
+	const result = await fetchSomaChunk(laneConfig(), null, fetcher);
+	expect(sent(fetcher, 0)[1].columns).toContain('queue');
+	expect(result.tasks.map((task) => task.lane)).toEqual(['Me', null]);
+	expect(() => laneConfig('')).toThrow('Invalid SOMA_TASKS_CONFIG mapping');
 });

@@ -20,7 +20,7 @@ type Field =
 type Binding = {
 	table: string;
 	projects: { table: string; title: string };
-	columns: Record<Field, string>;
+	columns: Record<Field, string> & { lane?: string };
 };
 type Config = { binding: Binding; url: string; token: string };
 const fields: Field[] = [
@@ -47,7 +47,8 @@ export function getSomaConfig(env: SomaEnv): Config | null {
 		!identifier(binding.table) ||
 		!identifier(binding.projects?.table) ||
 		!identifier(binding.projects?.title) ||
-		fields.some((f) => !identifier(binding.columns?.[f]))
+		fields.some((f) => !identifier(binding.columns?.[f])) ||
+		(binding.columns.lane !== undefined && !identifier(binding.columns.lane))
 	)
 		throw new Error('Invalid SOMA_TASKS_CONFIG mapping');
 	const url = env.SOMA_HUB_URL ?? local?.SOMA_HUB_URL;
@@ -193,6 +194,7 @@ function toTask(row: Row, binding: Binding, projects: Map<string, string>): Task
 		projectName: projectName(ids[0], projects),
 		hasProject: ids.length > 0,
 		aiCompleted: ai === true || ai === 1,
+		...(c.lane ? { lane: row[c.lane] === '' ? null : optionalText(row[c.lane]) } : {}),
 		lastEditedTime: text(row.updated_at)
 	};
 }

@@ -18,13 +18,14 @@ export interface Task {
 	priority: string;
 	projectName: string;
 	aiCompleted: boolean;
+	lane?: string | null;
 	hasProject: boolean;
 	lastEditedTime: string;
 }
 
 export type DueDateCategory = 'Future' | 'Overdue' | 'Undated';
 export type ChartMode = 'active' | 'rate';
-export type GroupBy = 'tag' | 'priority' | 'project' | 'age' | 'ai' | 'status';
+export type GroupBy = 'tag' | 'priority' | 'project' | 'age' | 'ai' | 'status' | 'lane';
 
 export interface DayCount {
 	date: string;

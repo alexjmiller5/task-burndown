@@ -47,6 +47,7 @@
 		{ value: 'priority', label: 'Priority' },
 		{ value: 'project', label: 'Project' },
 		{ value: 'status', label: 'Status' },
+		{ value: 'lane', label: 'Lane' },
 		{ value: 'age', label: 'Age' },
 		{ value: 'ai', label: 'AI' }
 	];
@@ -235,6 +236,12 @@
 		Canceled: 'gray'
 	};
 
+	const LANE_COLORS: Record<string, string> = {
+		AI: 'purple',
+		Me: 'blue',
+		'(No Lane)': 'gray'
+	};
+
 	let chartColors = $derived.by((): Record<string, string> => {
 		switch (groupBy) {
 			case 'tag':
@@ -249,6 +256,8 @@
 				return AI_COLORS;
 			case 'status':
 				return STATUS_COLORS;
+			case 'lane':
+				return LANE_COLORS;
 		}
 	});
 

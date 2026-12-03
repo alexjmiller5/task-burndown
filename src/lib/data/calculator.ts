@@ -15,6 +15,9 @@ export const AI_ORDER = ['AI Completed', 'Manual'] as const;
 export const STATUS_ORDER = ['To Do', 'In Progress', 'Completed', 'Canceled'];
 const statusKey = (task: Task) => task.status || '(No Status)';
 
+const NO_LANE = '(No Lane)';
+const laneKey = (task: Task) => task.lane?.trim() || NO_LANE;
+
 /** A group-by's categories in display order: every value the data holds. */
 export function getCategories(groupBy: GroupBy, data: ParsedData): string[] {
 	switch (groupBy) {
@@ -28,6 +31,11 @@ export function getCategories(groupBy: GroupBy, data: ParsedData): string[] {
 			return [...AGE_BAND_ORDER];
 		case 'ai':
 			return [...AI_ORDER];
+		case 'lane': {
+			const lanes = new Set(data.tasks.map(laneKey));
+			const unassigned = lanes.delete(NO_LANE);
+			return [...[...lanes].sort(), ...(unassigned ? [NO_LANE] : [])];
+		}
 		case 'status': {
 			const present = new Set(data.tasks.map(statusKey));
 			return [...STATUS_ORDER.filter((s) => present.delete(s)), ...[...present].sort()];
@@ -70,6 +78,8 @@ export function getGroupKeys(task: Task, groupBy: GroupBy, dateStr: string, tz: 
 			return [task.aiCompleted ? 'AI Completed' : 'Manual'];
 		case 'status':
 			return [statusKey(task)];
+		case 'lane':
+			return [laneKey(task)];
 		default:
 			throw new Error(`Unhandled groupBy: ${groupBy}`);
 	}

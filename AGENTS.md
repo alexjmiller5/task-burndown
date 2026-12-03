@@ -136,7 +136,7 @@ Coverage focuses on pure TS modules in `src/lib/data/` and `src/lib/server/` - t
 
 **View filters**: Base filters (canceled, closed without a completion date) apply client-side via `applyBaseFilters` after loading the cache. Toggle filters (legacy cutoff 2025-01-10, incomplete tasks, project tasks) apply client-side for instant response.
 
-**Categories come from the data**: every group-by counts every value the data holds (`getCategories`): each tag in `allTags` (including `(Untagged)`), each status, priority, project, age band and AI state. The repo holds no tag names; tags and their colors are runtime data (under Soma, the catalog option colors of the tags column; see Optional Soma source), so a new tag counts in Active the day it appears, and Active is the same number under every group-by. Legend clicks hide series on that device (`legend.ts`) without changing the counts. The Status group-by keys each task by its current status, so past bars show what became of that day's open tasks; its colors follow the source palette (To Do red, In Progress blue, Completed green, Canceled gray).
+**Categories come from the data**: every group-by counts every value the data holds (`getCategories`): each tag in `allTags` (including `(Untagged)`), each status, priority, project, lane, age band and AI state. The repo holds no tag names; tags and their colors are runtime data (under Soma, the catalog option colors of the tags column; see Optional Soma source), so a new tag counts in Active the day it appears, and Active is the same number under every group-by. Legend clicks hide series on that device (`legend.ts`) without changing the counts. The Status group-by keys each task by its current status, so past bars show what became of that day's open tasks; its colors follow the source palette (To Do red, In Progress blue, Completed green, Canceled gray).
 
 **Missing completion dates**: Completed and canceled tasks without a completion
 date stay in the unfiltered cache but are excluded from all chart series and
@@ -189,8 +189,9 @@ completion date. Open tasks without a due date still count from their creation.
 
 `src/lib/server/soma.ts` validates the runtime `SOMA_TASKS_CONFIG` mapping
 and reads only its configured columns through the supported hub API using the
-app's own read credential, enrolled with the Soma profile
-`task-burndown-reader-v1` (projected task and project columns only). The Worker
+app's own read credential (projected task and project columns only). The optional
+`lane` mapping needs a column read grant and a cache refresh. Lane groups by
+current lane, with blank or missing values under `(No Lane)`. The Worker
 reaches the configured public hub URL using its own read token. The
 global_fetch_strictly_public compatibility flag permits same-account workers.dev
 requests; no cross-project Worker binding is declared or consulted. Requests

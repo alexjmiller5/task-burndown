@@ -52,6 +52,7 @@ function parseTask(page: NotionPage): Task {
 		priority,
 		projectName,
 		aiCompleted: props['AI Completed']?.checkbox ?? false,
+		...(props.Lane ? { lane: extractProp(props, 'Lane', 'select', 'name') } : {}),
 		hasProject: projectName !== '(No Project)',
 		lastEditedTime: page.last_edited_time
 	};

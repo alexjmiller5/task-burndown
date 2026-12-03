@@ -47,7 +47,7 @@ try {
 	await send('Runtime.discardConsoleEntries');
 	await send('Runtime.enable');
 	injection = await send('Page.addScriptToEvaluateOnNewDocument', {
-		source: `(()=>{const nativeFetch=window.fetch; window.fetch=(input,init)=>{const path=new URL(typeof input==='string'?input:input.url,location.href).pathname;if(path==='/api/tasks')return Promise.resolve(new Response(JSON.stringify({tasks:[{id:'fixture-1',created:'2025-02-01T12:00:00Z',completed:null,dueDate:null,status:'To Do',tags:['Alpha'],priority:'High',projectName:'Example',hasProject:true,aiCompleted:false,lastEditedTime:'2026-10-01T12:00:00Z'},{id:'fixture-2',created:'2025-02-01T12:00:00Z',completed:null,dueDate:null,status:'In Progress',tags:['Gamma'],priority:'High',projectName:'Example',hasProject:true,aiCompleted:false,lastEditedTime:'2026-10-01T12:00:00Z'}],allTags:['(Untagged)','Alpha','Gamma'],allPriorities:['High'],allProjects:['Example'],tagColors:{},lastFullRefreshAt:null}),{headers:{'Content-Type':'application/json'}}));if(path==='/api/settings'){if(init?.method==='PUT'){sessionStorage.setItem('fixture-settings',init.body);window.__settingsPuts=[...(window.__settingsPuts||[]),init.body]}return Promise.resolve(new Response(sessionStorage.getItem('fixture-settings')||'{"dayStartMinutes":0}',{headers:{'Content-Type':'application/json'}}))}if(path==='/api/markers')return Promise.resolve(new Response('[]',{headers:{'Content-Type':'application/json'}}));if(path.startsWith('/api/'))return Promise.resolve(new Response(JSON.stringify({needsFull:false,freshCount:0}),{headers:{'Content-Type':'application/json'}}));return nativeFetch(input,init)};})();`
+		source: `(()=>{const nativeFetch=window.fetch; window.fetch=(input,init)=>{const path=new URL(typeof input==='string'?input:input.url,location.href).pathname;if(path==='/api/tasks')return Promise.resolve(new Response(JSON.stringify({tasks:[{id:'fixture-1',created:'2025-02-01T12:00:00Z',completed:null,dueDate:null,status:'To Do',lane:'AI',tags:['Alpha'],priority:'High',projectName:'Example',hasProject:true,aiCompleted:false,lastEditedTime:'2026-10-01T12:00:00Z'},{id:'fixture-2',created:'2025-02-01T12:00:00Z',completed:null,dueDate:null,status:'In Progress',lane:'Me',tags:['Gamma'],priority:'High',projectName:'Example',hasProject:true,aiCompleted:false,lastEditedTime:'2026-10-01T12:00:00Z'}],allTags:['(Untagged)','Alpha','Gamma'],allPriorities:['High'],allProjects:['Example'],tagColors:{},lastFullRefreshAt:null}),{headers:{'Content-Type':'application/json'}}));if(path==='/api/settings'){if(init?.method==='PUT'){sessionStorage.setItem('fixture-settings',init.body);window.__settingsPuts=[...(window.__settingsPuts||[]),init.body]}return Promise.resolve(new Response(sessionStorage.getItem('fixture-settings')||'{"dayStartMinutes":0}',{headers:{'Content-Type':'application/json'}}))}if(path==='/api/markers')return Promise.resolve(new Response('[]',{headers:{'Content-Type':'application/json'}}));if(path.startsWith('/api/'))return Promise.resolve(new Response(JSON.stringify({needsFull:false,freshCount:0}),{headers:{'Content-Type':'application/json'}}));return nativeFetch(input,init)};})();`
 	});
 	const pause = () => new Promise((r) => setTimeout(r, 150));
 	// Poll instead of sleeping a fixed time: a loaded machine renders slowly.
@@ -143,8 +143,13 @@ try {
 	assert.equal(await active(), 2, 'The status breakdown keeps the same Active count');
 	await reload();
 	assert.equal(await text('Group by'), 'status', 'The status breakdown persists');
+	await choose('Group by', 'Lane');
+	assert.equal(await text('Group by'), 'lane');
+	assert.equal(await active(), 2, 'Lane grouping keeps the same Active count');
+	await reload();
+	assert.equal(await text('Group by'), 'lane', 'Lane grouping persists');
 	await choose('Group by', 'Tag');
-	console.log('PASS every tag counts toward Active; status breakdown persists');
+	console.log('PASS every tag counts toward Active; status and lane breakdowns persist');
 	assert.equal(await text('Timezone'), DEVICE.toLowerCase(), 'This device is the default');
 	assert.equal(await text('Day starts at'), 'day starts 00:00');
 	assert.equal(await endDay(), await wallDay(0));
@@ -391,6 +396,10 @@ try {
 		true,
 		'Zone and day start share a row on phones'
 	);
+	await choose('Date range', 'ALL');
+	await choose('Group by', 'Lane');
+	assert.equal(await text('Group by'), 'lane', 'Lane is selectable at 390px');
+	assert.equal(await active(), 2);
 	await shot('');
 	await click(`document.querySelector('button[title="Day starts at"]')`);
 	await pause();

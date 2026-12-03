@@ -29,7 +29,8 @@ const VALID_GROUP_BY: ReadonlyArray<GroupBy> = [
 	'project',
 	'age',
 	'ai',
-	'status'
+	'status',
+	'lane'
 ];
 
 function validDate(value: unknown): value is string {

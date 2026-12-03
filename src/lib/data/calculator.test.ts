@@ -268,3 +268,23 @@ test('calculateDailyCounts - status group-by stacks open tasks by status', () =>
 	expect(may4).toMatchObject({ total: 3, 'To Do': 1, 'In Progress': 1, Completed: 1 });
 	expect(may5).toMatchObject({ total: 2, 'To Do': 1, 'In Progress': 1, Completed: 0 });
 });
+
+test('Lane groups active tasks by current lane and keeps untriaged and cached tasks', () => {
+	const tasks = [
+		makeTask({ id: 'ai', lane: 'AI' }),
+		makeTask({ id: 'me', lane: 'Me', aiCompleted: true }),
+		makeTask({ id: 'blank', lane: null }),
+		makeTask({ id: 'old-cache' })
+	];
+	const allCategories = getCategories('lane', parsed(tasks, []));
+	expect(allCategories).toEqual(['AI', 'Me', '(No Lane)']);
+	const result = calculateDailyCounts({
+		events: buildEventsMap(tasks, 'UTC'),
+		minDate: '2026-05-01',
+		limitDate: '2026-05-02',
+		groupBy: 'lane',
+		allCategories,
+		selectedCategories: new Set(allCategories)
+	});
+	expect(result[0]).toEqual({ date: '2026-05-01', total: 4, AI: 1, Me: 1, '(No Lane)': 2 });
+});

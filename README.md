@@ -116,6 +116,11 @@ The mapping contains `table`, `projects: {table, title}` and
 `created` must identify the original creation timestamp. Store these settings using
 the deployment's normal secret/configuration interface, not in source code.
 
+To enable Lane grouping with Soma, add the optional `lane` key to `columns`
+and grant the reader access to that column. The next sync rebuilds the cache
+with the new projection. Blank lanes and older cached tasks group under
+`(No Lane)`.
+
 Tag colors are the catalog's own option colors for the tags column, the same
 palette names other Soma clients show, so recoloring a tag in the catalog
 recolors its bars at the next sync that brings task changes (or Sync). Without
