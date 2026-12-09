@@ -1,6 +1,6 @@
 # Task Burndown
 
-A SvelteKit app that visualizes task data (Soma, or Notion) as an interactive stacked bar chart over time. Runs on Cloudflare Workers, cached in R2, protected by Cloudflare Access, installable as an iOS homescreen PWA.
+A SvelteKit app that visualizes task data from Soma as an interactive stacked bar chart over time. Runs on Cloudflare Workers, cached in R2, protected by Cloudflare Access, installable as an iOS homescreen PWA.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ Secrets are injected via `op run` — you'll need to be signed into 1Password CL
 ```bash
 just setup      # creates R2 bucket + seeds local and prod cache from notion-cache.json
 just deploy     # test + build + wrangler deploy
-just sync-secrets  # push NOTION_API_KEY as a Worker secret
+just sync-secrets  # push the Soma reader configuration as Worker secrets
 ```
 
 `notion-cache.json` (legacy raw-page cache) stays in the repo root as the seed source until the first deploy completes. After that it's unused.
@@ -31,19 +31,19 @@ For local deploys you'll also need either `bunx wrangler login` or a `CLOUDFLARE
 
 ## How It Works
 
-- Fetches tasks from a Notion database via the Notion API
+- Reads tasks and projects through its scoped Soma Hub client
 - Parses ~4,300 tasks → 1.1 MB `TaskCache` stored in R2 (`task-burndown-cache/task-cache.json`)
 - Page load: `GET /api/tasks` streams the R2 object to the client (~0 Worker CPU); client applies filters and renders
-- On mount: `POST /api/refresh` incrementally syncs everything edited since the last sync (cache high-water mark)
-- Sync button: edits sync + deletion sweep — id-only queries (`POST /api/prune`) collect live page ids for tasks that could plausibly change (created/edited in the last 90 days, or To Do / In Progress); sweep-eligible cached tasks not in the set are dropped and the pruned cache is PUT back
+- On mount: `POST /api/refresh` incrementally reads tasks, projects and tombstones from the held Soma cursor
+- Sync button: reads a full Soma snapshot, or uses the chunked read if the cursor grant is unavailable.
 - Empty cache bootstraps via a client-driven chunked loop (`POST /api/refresh-chunk`, ~15 requests, ~20–30 s) followed by `PUT /api/cache`
 - Stacked bar chart of open task counts over time, grouped by tag, priority, project, status, age or AI completion; every tag and status in the data counts, and legend clicks hide series on that device
 - Filtering by the legacy cutoff, the Projects lens (with/without a project) and the Canceled toggle
 
 Completed or canceled tasks with no completion date are excluded from the chart
-and its metrics, since their history cannot be dated. They remain in Notion and
+and its metrics, since their history cannot be dated. They remain in Soma and
 the cache. Open tasks without a due date count from their creation date. Subtasks
-count individually, so a Notion view hiding subtasks can show a smaller total.
+count individually.
 
 ## Secrets
 
@@ -79,7 +79,6 @@ Run these (note: zsh may require quoting vault names with spaces):
 
 ```bash
 op vault create "Task Burndown"
-op item move "Task Burndown Notion Internal Integration Secret" --current-vault Personal --destination-vault "Task Burndown"
 # CF creds for CI: create item "Task Burndown CI Cloudflare Token" in "Task Burndown" with fields api-token, account-id
 op service-account create task-burndown-ci --vault "Task Burndown:read_items"
 ```
@@ -104,8 +103,7 @@ browser data removes the offline copy; a first visit still needs internet access
 ## Soma reader
 
 Set server-only `SOMA_TASKS_CONFIG` (JSON), `SOMA_HUB_URL` and a dedicated
-`SOMA_HUB_TOKEN` to select Soma. With no mapping or JSON `null`, the Notion reader remains
-selected. Malformed or incomplete Soma configuration fails closed. The token
+`SOMA_HUB_TOKEN` to configure refresh. Missing, null, malformed or incomplete configuration fails closed. The token
 needs read access only to the configured task and project columns, including
 `id`, `updated_at` and `deleted_at`, plus `catalog:read:<table>:<tags column>`
 for tag colors. It is never returned to the browser.

@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Project Overview
 
-Task Burndown is a SvelteKit web application that visualizes task data (Soma, or Notion) as a stacked bar chart over time. It runs on Cloudflare Workers with cache in R2, protected by Cloudflare Access, and is installable as an iOS homescreen PWA.
+Task Burndown is a SvelteKit web application that visualizes task data from Soma as a stacked bar chart over time. It runs on Cloudflare Workers with cache in R2, protected by Cloudflare Access, and is installable as an iOS homescreen PWA.
 
 ## Running the App
 
@@ -39,9 +39,7 @@ Requirements: Bun, 1Password CLI (`op`), wrangler (via Bun).
 
 ### Server Modules (`src/lib/server/`)
 
-- `secrets.ts` — `getNotionApiKey(env)`: reads `platform.env.NOTION_API_KEY` (Worker secret); falls back to `process.env.NOTION_API_KEY` (injected by `op run` in dev).
 - `cache.ts` — R2 `bucket.get` / `bucket.put`; functions take the `R2Bucket` binding as a parameter. `readCache` returns `EMPTY_CACHE` on miss. No legacy migration.
-- `notion.ts` — Notion API client with full and incremental fetch modes; `fetchPageChunk` for the chunked full-sync loop (3 Notion pages per request ≈ 4–6 ms CPU, 3 subrequests); `fetchIdChunk` for the deletion sweep (`filter_properties[]=title` keeps responses ~50 KB, so 10 API pages ≈ 1,000 ids per request).
 
 ### Data Processing (`src/lib/data/`)
 
@@ -61,9 +59,9 @@ Pure TypeScript modules shared between server and client:
 No `+page.server.ts` — chart is client-only; page has no SSR data load.
 
 - `GET /api/tasks` — streams the R2 object body straight through (`new Response(obj.body)`, ~0 CPU); client parses + applies filters.
-- `POST /api/refresh` — incremental sync (Soma: see Optional Soma source). Notion: reads cache (~2.5 ms parse), fetches everything edited since the cache's own high-water mark (`getIncrementalSince` = earlier of max(created)/max(lastEditedTime)), merges tasks by id, writes cache back (~2.3 ms stringify). Self-healing: catches edits from days the app was never opened. Returns `{ needsFull: true }` only when the cache is empty; `{ needsFull: false, freshCount, lastFullRefreshAt }` otherwise.
-- `POST /api/prune?cutoff=<iso>&cursor=<cursor>` — one step of the deletion sweep: returns `{ ids, nextCursor }`, up to ~1,000 live page ids per call (id-only queries). Heuristic: only sweeps tasks that could plausibly change — created/edited since the cutoff (90 days) or status To Do / In Progress (~1,250 ids, 2 calls, vs 4,300 in 5). Client loops until `nextCursor` is null, then drops sweep-eligible cached tasks missing from the swept id set and PUTs the pruned cache. Client computes the cutoff once and both sides use it, so the eligibility predicates can't disagree.
-- `POST /api/refresh-chunk?cursor=<cursor>` — one step of the chunked Full Sync loop. Fetches up to 3 Notion API pages (~3 subrequests, ~4–6 ms CPU), returns `{ tasks, tagColors, …, nextCursor }`. Client accumulates chunks until `nextCursor` is null.
+- `POST /api/refresh` reads task changes, project changes and tombstones through the Soma cursor. With `full=1` it reads a complete snapshot.
+- `POST /api/prune` returns 409 with `{ needsFull: true }` so older clients can request a full refresh.
+- `POST /api/refresh-chunk?cursor=<cursor>` returns a page of Soma tasks and its continuation for clients missing cursor grants.
 - `GET`/`PUT /api/markers` — the user's event markers: one `markers.json` object in the same R2 bucket, replaced wholesale and validated by `parseMarkers` (`src/lib/markers.ts`: ISO dates, 1-80 char label, up/down/flat, a flat band needs an end on or after its date; sorted by date). Markers are user data - edited in `MarkerEditor.svelte` (the pencil button beside the Markers chip, a shadcn Dialog), never as literals in code.
 - `GET`/`PUT /api/settings` - settings every device shares: one `settings.json` object in the same R2 bucket, replaced wholesale and validated by `parseSettings` (`src/lib/settings.ts`). Today it holds `dayStartMinutes` (integer 0-1439, default 0 = midnight); a missing object serves the default, an invalid PUT is a 400. The page loads it through `readDashboard` and PUTs it from the Day starts at select.
 - `PUT /api/cache` — client streams the assembled `TaskCache` JSON into R2 after completing the chunk loop. Cheap sanity check only (non-empty, starts with `{`); CF Access restricts callers.
@@ -72,7 +70,7 @@ No `+page.server.ts` — chart is client-only; page has no SSR data load.
 
 1. **Page load**: client `onMount` → `GET /api/tasks` → streams 1.1 MB JSON → client parses, applies `applyBaseFilters` + view filters → renders chart.
 2. **Edits sync** (on mount and via the "Edits" button): `POST /api/refresh` — server syncs from the cache high-water mark, so this catches all edits since the last sync. If `needsFull: true` (empty cache) → falls into Full Sync bootstrap.
-3. **Sync button** (`pruneSync`): Soma: `POST /api/refresh?full=1` (re-read every row; no sweep, the response says `pruned`). Notion: edits sync + deletion sweep — `POST /api/refresh`, `GET /api/tasks`, loop `POST /api/prune` (~5 calls) to collect live ids, drop cached tasks not in the set, `PUT /api/cache`. Guard: aborts rather than PUT if the sweep returns zero ids.
+3. **Sync button** calls `POST /api/refresh?full=1` for a complete Soma snapshot and follows the chunked path if the server requests it.
 4. **Full Sync** (bootstrap only, when `needsFull`): client loops `POST /api/refresh-chunk` (~15 sequential requests, ~20–30 s, "Sync N" progress) until `nextCursor` is null, assembles `TaskCache`, then `PUT /api/cache`.
 5. Client updates chart reactively via Svelte 5 `$derived` pipeline.
 
@@ -93,7 +91,7 @@ UI controls are inlined in `src/routes/+page.svelte` rather than extracted into 
 
 ## Secrets
 
-- `.env.tpl` - canonical secrets manifest (op:// references, safe to commit). The owning ENV item supplies `NOTION_API_KEY`, `SOMA_TASKS_CONFIG`, `SOMA_HUB_URL` and `SOMA_HUB_TOKEN`.
+- `.env.tpl` - canonical secrets manifest (op:// references, safe to commit). The owning ENV item supplies `SOMA_TASKS_CONFIG`, `SOMA_HUB_URL` and `SOMA_HUB_TOKEN`.
 - Local dev: `just dev` = `op run --env-file=.env.tpl -- bun run dev`.
 - Production: `just sync-secrets` (or the GHA deploy workflow) runs `scripts/sync-secrets.sh` to push Worker secrets via `wrangler secret put`.
 - 1Password vault: `Task Burndown`; service account: `task-burndown-ci` (read-only to that vault); SA token = repo GH secret `OP_SERVICE_ACCOUNT_TOKEN`.
@@ -122,9 +120,7 @@ Coverage focuses on pure TS modules in `src/lib/data/` and `src/lib/server/` - t
 
 ## Key Concepts
 
-**Incremental fetching**: Instead of fetching all ~4,300 tasks, the refresh uses the earlier of `max(created)` and `max(lastEditedTime)` across cached tasks as a threshold, then queries Notion with `last_edited_time >= threshold`. Fresh tasks are merged by ID into the cache. This threshold is only sound if the cache actually contains every edit up to its own maximum — a full sync establishes that invariant and each incremental preserves it. (A historical bug synced from `start of today` instead, silently skipping edits from unopened days; a poisoned cache like that can only be repaired by a full sync.)
 
-**Deletions are invisible to incremental fetch**: Notion's data source query API (version `2026-03-11`) silently excludes trashed/archived pages. The `/api/prune` id sweep handles this cheaply: fetch live page ids (slim `filter_properties[]=title` queries) for tasks that could plausibly change, drop sweep-eligible cached tasks not in the set. Accepted tradeoff: deleting an old, settled, non-open task won't be noticed until a full sync — such tasks are assumed immutable. The Notion deletion sweep remains available through `/api/prune`; the single Sync button uses `/api/refresh`, with the full re-parse loop as recovery when the server returns `needsFull`.
 
 **Effective start date**: `getTaskStartDate` (`calculator.ts`) is the one date every view anchors on — due date when set, else created, and clamped back to the completion day if the task was finished before it. Due-over-created is what makes backfilled tasks honest: entering a task months late shouldn't make a months-old obligation look new. The clamp covers deferred tasks knocked out early (~3% of completions), which used to be dropped from the chart entirely — they now open and close on the same day, netting zero open but still counting as a completion. `buildEventsMap` (start + band crossings), `getAgeBand`, and `calculateCompletions` all use it, so the burndown, the age bands and the completion overlay can't disagree about when a task began.
 
@@ -185,7 +181,7 @@ completion date. Open tasks without a due date still count from their creation.
   suite; verify the production build with browser networking disabled, not Vite dev
   (SvelteKit only registers the service worker in production).
 
-## Optional Soma source
+## Soma source
 
 `src/lib/server/soma.ts` validates the runtime `SOMA_TASKS_CONFIG` mapping
 and reads only its configured columns through the supported hub API using the
@@ -196,8 +192,7 @@ reaches the configured public hub URL using its own read token. The
 global_fetch_strictly_public compatibility flag permits same-account workers.dev
 requests; no cross-project Worker binding is declared or consulted. Requests
 use redirect: 'manual' because Workers reject 'error'. No backing infrastructure
-access or user schema literals belong here. Without the mapping or with JSON
-null, routes keep using Notion.
+access or user schema literals belong here. Refresh routes return 503 when the mapping is absent or JSON null.
 Tag colors come from the catalog, not the mapping: whenever a sync writes the
 cache (a non-quiet refresh or any chunk), `fetchTagColors` posts
 `/v1/catalog/projection` for the tags column and keeps each option's palette

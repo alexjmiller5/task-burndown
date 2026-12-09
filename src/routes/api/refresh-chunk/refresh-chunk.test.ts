@@ -73,3 +73,11 @@ test('the dev server reaches the hub over the network: its platform proxy declar
 	expect(hub.fetch).not.toHaveBeenCalled();
 	expect(network).toHaveBeenCalled();
 });
+
+test('a missing Soma mapping does not use a legacy provider', async () => {
+	const network = vi.fn();
+	vi.stubGlobal('fetch', network);
+	const response = await POST(event({ SOMA_TASKS_CONFIG: 'null' }));
+	expect(response.status).toBe(503);
+	expect(network).not.toHaveBeenCalled();
+});
