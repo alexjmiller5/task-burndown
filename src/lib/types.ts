@@ -1,13 +1,3 @@
-export interface NotionPage {
-	id: string;
-	created_time: string;
-	last_edited_time: string;
-	properties: Record<string, any>;
-	archived: boolean;
-	in_trash: boolean;
-	url: string;
-}
-
 export interface Task {
 	id: string;
 	created: string;

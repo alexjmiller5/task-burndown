@@ -51,7 +51,7 @@ const sent = (fetcher: ReturnType<typeof vi.fn>, call: number) =>
 const projection = (options: unknown[]) =>
 	Response.json({ table: 'work', properties: [{ column: 'labels', options }] });
 
-test('unconfigured stays on Notion; partial and malformed Soma bindings fail closed', () => {
+test('unconfigured returns no binding; partial and malformed Soma bindings fail closed', () => {
 	expect(getSomaConfig({})).toBeNull();
 	expect(getSomaConfig({ SOMA_TASKS_CONFIG: 'null' })).toBeNull();
 	expect(() => getSomaConfig({ SOMA_TASKS_CONFIG: '{}' })).toThrow();
@@ -171,8 +171,7 @@ test('nullable catalog lists and checkbox remain empty rather than becoming inve
 	});
 });
 
-test('Notion and Soma rows produce identical chart inputs and completion metrics', async () => {
-	const { parseTasks } = await import('$lib/data/parser.js');
+test('Soma rows produce the expected chart inputs and completion metrics', async () => {
 	const { calculateCompletions } = await import('$lib/data/metrics.js');
 	const { applyBaseFilters } = await import('$lib/data/filters.js');
 	const rows = [
@@ -180,39 +179,30 @@ test('Notion and Soma rows produce identical chart inputs and completion metrics
 		{ ...row, id: 't2', state: 'To Do', queue: 'AI' },
 		{ ...row, id: 't3', finished: '2020-02-04', ai: 0, queue: null }
 	];
-	const notion = parseTasks(
-		rows.map((r) => ({
-			id: r.id,
-			created_time: r.original_created,
-			last_edited_time: r.updated_at,
-			archived: false,
-			in_trash: false,
-			url: 'https://example.test',
-			properties: {
-				'Date Created': { created_time: r.original_created },
-				'Completed Date': { date: r.finished ? { start: r.finished } : null },
-				'Due Date': { date: { start: r.due } },
-				Status: { status: { name: r.state } },
-				Tags: { multi_select: [{ name: 'Alpha', color: 'blue' }] },
-				Priority: { select: { name: 'High' } },
-				Lane: { select: r.queue ? { name: r.queue } : null },
-				'Project Title': {
-					rollup: { array: [{ type: 'title', title: [{ plain_text: 'Alpha' }] }] }
-				},
-				'AI Completed': { checkbox: r.ai === 1 }
-			}
-		}))
-	);
+	const expected = rows.map((r) => ({
+		id: r.id,
+		created: r.original_created,
+		completed: r.finished,
+		dueDate: r.due,
+		status: r.state,
+		tags: ['Alpha'],
+		priority: r.rank,
+		projectName: 'Alpha',
+		aiCompleted: r.ai === 1,
+		lane: r.queue,
+		hasProject: true,
+		lastEditedTime: r.updated_at
+	}));
 	const fetcher = vi
 		.fn()
 		.mockResolvedValueOnce(reply([[{ id: 'p1', label: 'Alpha', deleted_at: null }]], [rows]));
 	const life = await fetchSomaChunk(laneConfig(), null, fetcher);
-	expect(life.tasks).toEqual(notion.tasks);
+	expect(life.tasks).toEqual(expected);
 	expect(applyBaseFilters(life.tasks).map((t) => t.id)).toEqual(['t2', 't3']);
 	expect(
 		calculateCompletions(applyBaseFilters(life.tasks), 'UTC', 'day', '2020-02-03', '2020-02-05')
 	).toEqual(
-		calculateCompletions(applyBaseFilters(notion.tasks), 'UTC', 'day', '2020-02-03', '2020-02-05')
+		calculateCompletions(applyBaseFilters(expected), 'UTC', 'day', '2020-02-03', '2020-02-05')
 	);
 });
 

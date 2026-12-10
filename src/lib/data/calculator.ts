@@ -7,7 +7,7 @@ const AGE_BAND_NAMES = ['<1w', '1w-1m', '1-3m', '3-6m', '6m+'] as const;
 // Display order: oldest band at the bottom of the stack.
 export const AGE_BAND_ORDER = [...AGE_BAND_NAMES].reverse();
 
-// AI involvement: finished by an agent, or not. (Notion's AI Ready queue flag
+// AI involvement: finished by an agent, or not. (The AI Ready queue flag
 // is deliberately not charted — too few tasks to read as anything but noise.)
 export const AI_ORDER = ['AI Completed', 'Manual'] as const;
 

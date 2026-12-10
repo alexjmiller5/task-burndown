@@ -5,12 +5,12 @@ export interface SeriesColor {
 	border: string;
 }
 
-// The ten palette names Soma's catalog options (and Notion) use, as Iris shows
+// The ten palette names Soma's catalog options use, as Iris shows
 // them, stepped as solid fills for the dark chart surface (#0f1115). All 45
 // pairs stay apart in the dataviz validator: OKLab dE >= 15.5 in normal vision,
 // >= 8.1 under protan/deutan, and every fill clears 3:1 against the surface.
 const solid = (hex: string): SeriesColor => ({ bg: hex, border: hex });
-export const NOTION_COLOR_MAP: Record<string, SeriesColor> = {
+export const OPTION_COLOR_MAP: Record<string, SeriesColor> = {
 	default: solid('#58616c'),
 	gray: solid('#8f9397'),
 	brown: solid('#a3661c'),
@@ -23,7 +23,7 @@ export const NOTION_COLOR_MAP: Record<string, SeriesColor> = {
 	red: solid('#f44f63')
 };
 
-// Fallback palette for series without Notion colors
+// Fallback palette for series without catalog option colors
 export const FALLBACK_COLORS: SeriesColor[] = [
 	{ bg: 'rgba(14, 165, 233, 0.55)', border: 'rgba(14, 165, 233, 1)' },
 	{ bg: 'rgba(20, 184, 166, 0.55)', border: 'rgba(20, 184, 166, 1)' },
@@ -58,7 +58,7 @@ export function hatch(color: SeriesColor): CanvasPattern | string {
 	return ctx.createPattern(tile, 'repeat') ?? color.bg;
 }
 
-/** Resolve a series color: Notion color name, `#hex` (age-band ramp), or fallback by index. */
+/** Resolve a series color: catalog option color name, `#hex` (age-band ramp), or fallback by index. */
 export function getSeriesColor(
 	name: string,
 	colorMap: Record<string, string>,
@@ -71,8 +71,8 @@ export function getSeriesColor(
 		const b = parseInt(value.slice(5, 7), 16);
 		return { bg: `rgba(${r}, ${g}, ${b}, 0.55)`, border: value };
 	}
-	if (value && NOTION_COLOR_MAP[value]) {
-		return NOTION_COLOR_MAP[value];
+	if (value && OPTION_COLOR_MAP[value]) {
+		return OPTION_COLOR_MAP[value];
 	}
 	return FALLBACK_COLORS[index % FALLBACK_COLORS.length];
 }

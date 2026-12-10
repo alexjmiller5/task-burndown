@@ -1,5 +1,5 @@
 import type { ParsedData, Task, TaskCache } from '$lib/types.js';
-import { PRIORITY_ORDER } from '$lib/data/parser.js';
+import { PRIORITY_ORDER } from '$lib/data/priorities.js';
 import { CACHE_KEY } from './cache.js';
 import { pullTables, type PullState } from './table-pull.js';
 

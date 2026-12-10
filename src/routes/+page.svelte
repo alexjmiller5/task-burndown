@@ -228,7 +228,7 @@
 		'(No Priority)': 'gray'
 	};
 
-	// The source palette's status colors (Notion names, like the priorities).
+	// The catalog's status colors.
 	const STATUS_COLORS: Record<string, string> = {
 		'To Do': 'red',
 		'In Progress': 'blue',

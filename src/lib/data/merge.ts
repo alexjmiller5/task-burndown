@@ -1,5 +1,5 @@
 import type { ParsedData, Task } from '$lib/types.js';
-import { PRIORITY_ORDER } from './parser.js';
+import { PRIORITY_ORDER } from './priorities.js';
 
 export function mergeParsedData(base: ParsedData, fresh: ParsedData): ParsedData {
 	const byId = new Map<string, Task>();
@@ -37,7 +37,7 @@ function isSweepEligible(t: Task, cutoff: string): boolean {
 	);
 }
 
-/** Deletion sweep: drop sweep-eligible tasks whose id no longer exists in Notion. */
+/** Deletion sweep: drop sweep-eligible tasks whose id no longer exists in the source. */
 export function pruneDeletedTasks(tasks: Task[], sweptIds: Set<string>, cutoff: string): Task[] {
 	return tasks.filter((t) => sweptIds.has(t.id) || !isSweepEligible(t, cutoff));
 }

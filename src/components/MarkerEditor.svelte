@@ -111,7 +111,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="font-[var(--font-heading)] text-lg">Event markers</Dialog.Title>
 			<Dialog.Description class="text-muted text-xs">
-				Annotations drawn on both charts. Stored with the app, not in Notion.
+				Annotations drawn on both charts. Stored with the app.
 			</Dialog.Description>
 		</Dialog.Header>
 

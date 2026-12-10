@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { FALLBACK_COLORS, getSeriesColor } from './colors.js';
 
-// Soma's catalog option colors: the ten Notion palette names Iris renders.
+// Soma's catalog option colors: the ten palette names Iris renders.
 const PALETTE = [
 	'default',
 	'gray',

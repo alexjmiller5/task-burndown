@@ -33,11 +33,6 @@ deploy: test build
 
 # --- project-specific recipes below (one-offs live in scripts/, run directly) ---
 
-# One-time bootstrap: create the R2 bucket and seed local + prod caches from
-# the legacy notion-cache.json (raw pages) in the repo root.
+# Create the R2 cache bucket for a new deployment.
 setup:
-    bunx wrangler r2 bucket create task-burndown-cache || true
-    bun run prepare
-    bun scripts/seed-cache.ts
-    bunx wrangler r2 object put task-burndown-cache/task-cache.json --file /tmp/task-cache-seed.json --local
-    bunx wrangler r2 object put task-burndown-cache/task-cache.json --file /tmp/task-cache-seed.json --remote
+    bunx wrangler r2 bucket create task-burndown-cache

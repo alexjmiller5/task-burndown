@@ -68,7 +68,7 @@ test('calculateDailyCounts — task is gone from the count on its completion day
 });
 
 test("calculateDailyCounts — completed-today task is excluded from today's count", () => {
-	// Mirrors the user's "Notion view says X, dashboard should match" expectation
+	// Mirrors the user's "task view says X, dashboard should match" expectation
 	const today = '2026-05-05';
 	const tasks = [makeTask({ dueDate: '2026-05-04', completed: today, tags: ['Beta'] })];
 	const events = buildEventsMap(tasks, 'America/New_York');

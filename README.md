@@ -20,12 +20,12 @@ Secrets are injected via `op run` — you'll need to be signed into 1Password CL
 ## Bootstrap (first time)
 
 ```bash
-just setup      # creates R2 bucket + seeds local and prod cache from notion-cache.json
+just setup      # creates the R2 cache bucket
 just deploy     # test + build + wrangler deploy
 just sync-secrets  # push the Soma reader configuration as Worker secrets
 ```
 
-`notion-cache.json` (legacy raw-page cache) stays in the repo root as the seed source until the first deploy completes. After that it's unused.
+The first full refresh seeds the cache from Soma.
 
 For local deploys you'll also need either `bunx wrangler login` or a `CLOUDFLARE_API_TOKEN` environment variable.
 
