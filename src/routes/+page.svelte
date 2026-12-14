@@ -599,9 +599,9 @@
 		class="order-2 sm:order-3 rounded-card border border-border-default bg-surface p-2.5 sm:p-6 flex flex-col flex-1 min-h-0 sm:flex-none"
 		style="box-shadow: 0 0 60px -20px var(--color-bitcoin-glow-soft);"
 	>
-		<!-- Controls — two rows on mobile, one row on desktop. Order-3 on mobile so chart shows first. -->
+		<!-- Controls wrap as needed. The chart comes first on mobile. -->
 		<div
-			class="order-3 sm:order-1 flex flex-col gap-2 mt-3 sm:mt-0 sm:mb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+			class="order-3 sm:order-1 flex flex-col gap-2 mt-3 sm:mt-0 sm:mb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
 		>
 			<!-- Left: everything except the sync actions -->
 			<div class="flex items-center flex-wrap gap-2 sm:gap-3">

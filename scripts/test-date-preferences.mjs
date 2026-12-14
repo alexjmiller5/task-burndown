@@ -375,6 +375,29 @@ try {
 	};
 	await choose('Day starts at', '05:00');
 	await shot('-desktop');
+	// At laptop width the filters wrap, while Sync belongs on their first row.
+	await send('Emulation.setDeviceMetricsOverride', {
+		width: 1280,
+		height: 1000,
+		deviceScaleFactor: 1,
+		mobile: false
+	});
+	await evaluate('document.fonts.ready.then(() => true)');
+	const toolbarPositions = await evaluate(`(() => {
+		const top = (title) => document.querySelector(\`button[title="\${title}"]\`).getBoundingClientRect().top;
+		return {
+			first: top('Date range'),
+			wrapped: top('Show event markers'),
+			sync: document.querySelector('button[title^="Sync new tasks"]').getBoundingClientRect().top
+		};
+	})()`);
+	assert.ok(toolbarPositions.wrapped > toolbarPositions.first, 'Laptop filters wrap');
+	assert.equal(
+		toolbarPositions.sync,
+		toolbarPositions.first,
+		'Sync aligns with the first filter row'
+	);
+	await shot('-laptop');
 	await send('Emulation.setDeviceMetricsOverride', {
 		width: 390,
 		height: 844,
