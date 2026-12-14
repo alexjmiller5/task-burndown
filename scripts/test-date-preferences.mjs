@@ -53,7 +53,8 @@ try {
 	// Poll instead of sleeping a fixed time: a loaded machine renders slowly.
 	const waitFor = async (expression, message) => {
 		for (const end = Date.now() + 15000; Date.now() < end; await pause()) {
-			if (await evaluate(expression).catch(() => false)) return;
+			const result = await evaluate(expression).catch(() => false);
+			if (result) return result;
 		}
 		assert.fail(message ?? `Timed out waiting for ${expression}`);
 	};
@@ -68,8 +69,18 @@ try {
 	const reload = () => load('Page.reload');
 	await load('Page.navigate', { url: origin });
 	const click = async (expression) => {
-		const { x, y } = await evaluate(
-			`(()=>{const r=(${expression}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`
+		const { x, y } = await waitFor(
+			`(() => {
+			const target = (${expression});
+			if (!target) return null;
+			const popup = target.closest('[data-slot="popover-content"], [data-slot="select-content"]');
+			if (popup?.getAnimations().some((animation) => animation.playState === 'running')) return null;
+			const { left, top, width, height } = target.getBoundingClientRect();
+			const x = left + width / 2;
+			const y = top + height / 2;
+			return target.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+		})()`,
+			`Click target did not become ready: ${expression}`
 		);
 		await send('Input.dispatchMouseEvent', {
 			type: 'mousePressed',
