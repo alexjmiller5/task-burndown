@@ -67,7 +67,9 @@ scripts/cf-access.py --name task-burndown \
   --email <you> --pwa
 ```
 
-Idempotent (`--dry-run` previews). `--pwa` adds the bypass app for the
+The named users can choose a Cloudflare account or an email one-time PIN.
+The app session lasts 730 hours. Add `--dry-run` to preview changes.
+`--pwa` adds the bypass app for the
 cookie-less icon/manifest paths so the iOS homescreen icon renders. The
 workers.dev subdomain is account-level and has changed before - read it from
 the deploy output, and re-run this after any change (an app pointing at the
