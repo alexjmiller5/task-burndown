@@ -225,3 +225,7 @@ The single Sync control preserves its refresh icon and outline style and calls
 `/api/refresh` without `full=1`. With Soma it pulls new tasks, edits, deletions,
 and project renames incrementally; `needsFull` automatically runs the chunked
 full read. The control is disabled and spins throughout either operation.
+
+## Cloudflare provisioning
+
+`scripts/provision.py` mints the `task-burndown-deploy` account token with Individual Workers Editor on `task-burndown`.
